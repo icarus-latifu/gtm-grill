@@ -5,10 +5,9 @@ import { performance } from "node:perf_hooks";
 import { validateAgainstSchema } from "../scripts/validate-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SKILL_ROOT = resolve(HERE, "..");
-const REPO_ROOT = SKILL_ROOT;
-const DEFAULT_RUBRIC_PATH = resolve(SKILL_ROOT, "rubric.json");
-const ROLE_EVAL_SCHEMA_PATH = resolve(REPO_ROOT, "schemas/role-eval.schema.json");
+const ROOT = resolve(HERE, "..");
+const DEFAULT_RUBRIC_PATH = resolve(ROOT, "rubric.json");
+const ROLE_EVAL_SCHEMA_PATH = resolve(ROOT, "schemas/role-eval.schema.json");
 
 let cachedSchema = null;
 
@@ -225,6 +224,9 @@ function buildSyntheticScorecards(count, rubric) {
 }
 
 export function runBenchmark(count = 100) {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new Error(`Benchmark count must be a positive integer, got ${count}.`);
+  }
   const rubric = loadRubric();
   loadRoleEvalSchema();
   const samples = buildSyntheticScorecards(count, rubric);
@@ -249,7 +251,13 @@ function main(argv) {
   if (argv.includes("--bench")) {
     const idx = argv.indexOf("--bench");
     const rawCount = argv[idx + 1];
-    const count = rawCount && /^\d+$/.test(rawCount) ? Number(rawCount) : 100;
+    let count = 100;
+    if (rawCount !== undefined && !rawCount.startsWith("--")) {
+      if (!/^[1-9]\d*$/.test(rawCount)) {
+        throw new Error(`--bench count must be a positive integer, got "${rawCount}".`);
+      }
+      count = Number(rawCount);
+    }
     const bench = runBenchmark(count);
     console.log(
       `Evaluated ${bench.count} synthetic scorecards in ${bench.elapsedMs.toFixed(2)} ms (${bench.avgMs.toFixed(3)} ms/eval)`
@@ -263,8 +271,8 @@ function main(argv) {
   const jsonMode = argv.includes("--json");
   const fileArg = argv.find((arg) => !arg.startsWith("--"));
   if (!fileArg) {
-    console.error("Usage: node skills/role-grill/evals/run-eval.mjs <scorecard.json> [--json]");
-    console.error("   or: node skills/role-grill/evals/run-eval.mjs --bench [count]");
+    console.error("Usage: node evals/run-eval.mjs <scorecard.json> [--json]");
+    console.error("   or: node evals/run-eval.mjs --bench [count]");
     process.exit(1);
   }
 

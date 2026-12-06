@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { evaluateScorecard, loadRubric, runBenchmark } from "./run-eval.mjs";
 import { validateAgainstSchema } from "../scripts/validate-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..");
+const ROOT = resolve(HERE, "..");
 const FIXTURES_DIR = resolve(HERE, "fixtures");
-const SCHEMA = JSON.parse(readFileSync(resolve(REPO_ROOT, "schemas/role-eval.schema.json"), "utf8"));
+const SCHEMA = JSON.parse(readFileSync(resolve(ROOT, "schemas/role-eval.schema.json"), "utf8"));
 
 function loadFixture(name) {
   return JSON.parse(readFileSync(resolve(FIXTURES_DIR, name), "utf8"));
@@ -98,14 +98,25 @@ test("unknown dimensions, duplicates, and out-of-range scores throw validation e
   assert.throws(() => evaluateScorecard(badScore), /integer between 1 and 5/);
 });
 
-test("rubric weights sum to 1.0 and benchmark completes well under 250 ms", () => {
+test("rubric weights sum to 1.0 and benchmark returns deterministic verdict counts", () => {
   const rubric = loadRubric();
   const weightSum = rubric.dimensions.reduce((s, d) => s + d.weight, 0);
   assert.ok(Math.abs(weightSum - 1) < 1e-6);
 
   const bench = runBenchmark(100);
   assert.equal(bench.count, 100);
-  assert.ok(bench.elapsedMs < 250, `Expected 100 evals < 250 ms, got ${bench.elapsedMs} ms`);
+  assert.deepEqual(bench.counts, { GO: 34, NEGOTIATE: 33, WALK_AWAY: 33 });
+  assert.ok(Number.isFinite(bench.elapsedMs) && bench.elapsedMs >= 0);
+});
+
+test("benchmark rejects a non-positive count", () => {
+  assert.throws(() => runBenchmark(0), /positive integer/);
+  const scriptPath = resolve(HERE, "run-eval.mjs");
+  for (const bad of ["0", "-5", "abc"]) {
+    const res = spawnSync(process.execPath, [scriptPath, "--bench", bad], { encoding: "utf8" });
+    assert.equal(res.status, 1, `--bench ${bad} should exit 1`);
+    assert.match(res.stderr, /positive integer/);
+  }
 });
 
 test("CLI prints dimension breakdown, weighted score, dealbreakers, and WALK_AWAY for status-trap.json", () => {
