@@ -4,7 +4,7 @@ Purpose Grill helps a candidate test whether they genuinely want a target role i
 
 ## Attribution
 
-`SKILL.md` forks Matt Pocock's round-based frontier questioning method from [`mattpocock/skills`](https://github.com/mattpocock/skills) (`grill-me` and `grilling`) and specializes the decision tree around career purpose, AI-resilient skill direction, and hard dealbreakers.
+`SKILL.md` forks Matt Pocock's round-based frontier questioning method from [`mattpocock/skills`](https://github.com/mattpocock/skills) (`grill-me` and `grilling`) and specializes the decision tree around career purpose, AI-resilient skill direction, and hard dealbreakers. The upstream MIT notice is reproduced in `LICENSE`.
 
 ## Files in this package
 
