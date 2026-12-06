@@ -1,0 +1,287 @@
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { performance } from "node:perf_hooks";
+import { validateAgainstSchema } from "../scripts/validate-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SKILL_ROOT = resolve(HERE, "..");
+const REPO_ROOT = SKILL_ROOT;
+const DEFAULT_RUBRIC_PATH = resolve(SKILL_ROOT, "rubric.json");
+const ROLE_EVAL_SCHEMA_PATH = resolve(REPO_ROOT, "schemas/role-eval.schema.json");
+
+let cachedSchema = null;
+
+function loadRoleEvalSchema() {
+  if (!cachedSchema) {
+    cachedSchema = JSON.parse(readFileSync(ROLE_EVAL_SCHEMA_PATH, "utf8"));
+  }
+  return cachedSchema;
+}
+
+export function loadRubric(rubricPath = DEFAULT_RUBRIC_PATH) {
+  const rubric = JSON.parse(readFileSync(rubricPath, "utf8"));
+  if (!Array.isArray(rubric.dimensions) || rubric.dimensions.length === 0) {
+    throw new Error("Rubric must define a non-empty dimensions array.");
+  }
+  const totalWeight = rubric.dimensions.reduce((sum, d) => sum + d.weight, 0);
+  if (Math.abs(totalWeight - 1) > 1e-6) {
+    throw new Error(`Rubric dimension weights must sum to 1.0, got ${totalWeight}`);
+  }
+  return rubric;
+}
+
+export function computeWeightedScore(dimensions) {
+  const raw = dimensions.reduce((sum, dim) => sum + dim.weight * (dim.score / 5) * 100, 0);
+  return Math.round(raw * 10) / 10;
+}
+
+export function determineVerdict(weightedScore, dimensions, dealbreakersTriggered, thresholds) {
+  if (dealbreakersTriggered.length > 0) {
+    return "WALK_AWAY";
+  }
+  if (weightedScore < thresholds.negotiateMinScore) {
+    return "WALK_AWAY";
+  }
+  const minDimScore = Math.min(...dimensions.map((d) => d.score));
+  if (weightedScore >= thresholds.goMinScore && minDimScore >= thresholds.goMinDimensionScore) {
+    return "GO";
+  }
+  return "NEGOTIATE";
+}
+
+export function evaluateScorecard(input, rubric = loadRubric()) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("Scorecard input must be a JSON object.");
+  }
+  if (!Array.isArray(input.dimensions) || input.dimensions.length === 0) {
+    throw new Error("Scorecard must contain a non-empty dimensions array.");
+  }
+
+  const rubricById = new Map(rubric.dimensions.map((d) => [d.id, d]));
+  const seenIds = new Set();
+  const normalizedDimensions = [];
+
+  for (const dim of input.dimensions) {
+    if (!dim || typeof dim !== "object") {
+      throw new Error("Each dimension entry must be an object.");
+    }
+    const spec = rubricById.get(dim.id);
+    if (!spec) {
+      throw new Error(`Unknown rubric dimension "${dim.id}".`);
+    }
+    if (seenIds.has(dim.id)) {
+      throw new Error(`Duplicate rubric dimension "${dim.id}".`);
+    }
+    seenIds.add(dim.id);
+
+    if (typeof dim.score !== "number" || !Number.isInteger(dim.score) || dim.score < 1 || dim.score > 5) {
+      throw new Error(`Dimension "${dim.id}" score must be an integer between 1 and 5, got ${dim.score}.`);
+    }
+    if (dim.weight !== undefined && Math.abs(dim.weight - spec.weight) > 1e-6) {
+      throw new Error(`Dimension "${dim.id}" weight ${dim.weight} does not match rubric weight ${spec.weight}.`);
+    }
+    if (typeof dim.evidence !== "string" || dim.evidence.trim().length < 5) {
+      throw new Error(`Dimension "${dim.id}" must include evidence of at least 5 characters.`);
+    }
+
+    normalizedDimensions.push({
+      id: spec.id,
+      label: dim.label || spec.label,
+      weight: spec.weight,
+      score: dim.score,
+      evidence: dim.evidence.trim()
+    });
+  }
+
+  const missingDimensions = rubric.dimensions
+    .filter((d) => !seenIds.has(d.id))
+    .map((d) => d.id);
+
+  if (missingDimensions.length > 0) {
+    throw new Error(`Missing required rubric dimensions: ${missingDimensions.join(", ")}`);
+  }
+
+  const dealbreakersTriggered = Array.isArray(input.dealbreakersTriggered)
+    ? input.dealbreakersTriggered
+    : [];
+
+  const weightedScore = computeWeightedScore(normalizedDimensions);
+  const verdict = determineVerdict(
+    weightedScore,
+    normalizedDimensions,
+    dealbreakersTriggered,
+    rubric.thresholds
+  );
+
+  const scorecard = {
+    roleTitle: input.roleTitle,
+    company: input.company,
+    evaluatedAt: input.evaluatedAt,
+    rubricVersion: input.rubricVersion || rubric.version,
+    dimensions: normalizedDimensions,
+    dealbreakersTriggered,
+    weightedScore,
+    verdict,
+    rationale: input.rationale
+  };
+
+  const schemaErrors = validateAgainstSchema(scorecard, loadRoleEvalSchema());
+  if (schemaErrors.length > 0) {
+    throw new Error(`Scorecard failed schema validation:\n${schemaErrors.join("\n")}`);
+  }
+
+  const breakdown = normalizedDimensions.map((dim) => ({
+    ...dim,
+    weightedPoints: Math.round(dim.weight * (dim.score / 5) * 1000) / 10,
+    maxPoints: Math.round(dim.weight * 1000) / 10
+  }));
+
+  const negotiationLevers = breakdown
+    .filter((dim) => dim.score <= 3)
+    .sort((a, b) => a.score - b.score || b.weight - a.weight);
+
+  const dealbreakerCatalog = new Map((rubric.dealbreakers || []).map((d) => [d.id, d]));
+  const dealbreakerDetails = dealbreakersTriggered.map((flag) => {
+    const match = dealbreakerCatalog.get(flag);
+    return match
+      ? { id: flag, label: match.label, description: match.description }
+      : { id: flag, label: flag, description: "Candidate-defined dealbreaker triggered." };
+  });
+
+  return {
+    scorecard,
+    breakdown,
+    negotiationLevers,
+    dealbreakerDetails,
+    declaredMismatch:
+      (input.verdict !== undefined && input.verdict !== verdict) ||
+      (input.weightedScore !== undefined && Math.abs(input.weightedScore - weightedScore) > 0.1)
+  };
+}
+
+export function formatReport(result) {
+  const { scorecard, breakdown, negotiationLevers, dealbreakerDetails } = result;
+  const lines = [];
+  lines.push(`Role: ${scorecard.roleTitle} @ ${scorecard.company}`);
+  lines.push(`Evaluated: ${scorecard.evaluatedAt} | Rubric: v${scorecard.rubricVersion}`);
+  lines.push("");
+  lines.push("Dimension breakdown:");
+  for (const dim of breakdown) {
+    const pctWeight = `${Math.round(dim.weight * 100)}%`;
+    lines.push(
+      `  - ${dim.label} (${pctWeight}): ${dim.score}/5 -> ${dim.weightedPoints.toFixed(1)} / ${dim.maxPoints.toFixed(1)}`
+    );
+    lines.push(`    Evidence: ${dim.evidence}`);
+  }
+  lines.push("");
+  lines.push(`Weighted score: ${scorecard.weightedScore.toFixed(1)} / 100`);
+
+  if (dealbreakerDetails.length > 0) {
+    lines.push("Dealbreakers triggered:");
+    for (const flag of dealbreakerDetails) {
+      lines.push(`  - [${flag.id}] ${flag.label}: ${flag.description}`);
+    }
+  } else {
+    lines.push("Dealbreakers triggered: none");
+  }
+
+  if (scorecard.verdict === "NEGOTIATE" && negotiationLevers.length > 0) {
+    lines.push("Negotiation levers (dimensions scored 3 or below):");
+    for (const lever of negotiationLevers) {
+      lines.push(`  - ${lever.label} (${lever.score}/5): ${lever.evidence}`);
+    }
+  }
+
+  lines.push("");
+  lines.push(`VERDICT: ${scorecard.verdict}`);
+  lines.push(`Rationale: ${scorecard.rationale}`);
+  return lines.join("\n");
+}
+
+function buildSyntheticScorecards(count, rubric) {
+  const scorecards = [];
+  for (let i = 0; i < count; i++) {
+    const pattern = i % 3;
+    const baseScores =
+      pattern === 0 ? [5, 4, 4, 4, 4, 4] : pattern === 1 ? [2, 2, 2, 1, 5, 3] : [4, 4, 2, 4, 3, 3];
+    scorecards.push({
+      roleTitle: `Synthetic Role ${i + 1}`,
+      company: `Company ${i + 1}`,
+      evaluatedAt: "2026-12-06",
+      rubricVersion: rubric.version,
+      dimensions: rubric.dimensions.map((spec, idx) => ({
+        id: spec.id,
+        label: spec.label,
+        weight: spec.weight,
+        score: baseScores[idx],
+        evidence: `Synthetic evidence recorded for ${spec.id} on run ${i + 1}.`
+      })),
+      dealbreakersTriggered: pattern === 1 ? ["status-only-motivation"] : [],
+      rationale: "Synthetic scorecard generated for deterministic throughput benchmark."
+    });
+  }
+  return scorecards;
+}
+
+export function runBenchmark(count = 100) {
+  const rubric = loadRubric();
+  loadRoleEvalSchema();
+  const samples = buildSyntheticScorecards(count, rubric);
+  const counts = { GO: 0, NEGOTIATE: 0, WALK_AWAY: 0 };
+
+  const start = performance.now();
+  for (const sample of samples) {
+    const res = evaluateScorecard(sample, rubric);
+    counts[res.scorecard.verdict]++;
+  }
+  const elapsedMs = performance.now() - start;
+
+  return {
+    count,
+    elapsedMs: Math.round(elapsedMs * 100) / 100,
+    avgMs: Math.round((elapsedMs / count) * 1000) / 1000,
+    counts
+  };
+}
+
+function main(argv) {
+  if (argv.includes("--bench")) {
+    const idx = argv.indexOf("--bench");
+    const rawCount = argv[idx + 1];
+    const count = rawCount && /^\d+$/.test(rawCount) ? Number(rawCount) : 100;
+    const bench = runBenchmark(count);
+    console.log(
+      `Evaluated ${bench.count} synthetic scorecards in ${bench.elapsedMs.toFixed(2)} ms (${bench.avgMs.toFixed(3)} ms/eval)`
+    );
+    console.log(
+      `Verdicts: GO=${bench.counts.GO}, NEGOTIATE=${bench.counts.NEGOTIATE}, WALK_AWAY=${bench.counts.WALK_AWAY}`
+    );
+    return;
+  }
+
+  const jsonMode = argv.includes("--json");
+  const fileArg = argv.find((arg) => !arg.startsWith("--"));
+  if (!fileArg) {
+    console.error("Usage: node skills/role-grill/evals/run-eval.mjs <scorecard.json> [--json]");
+    console.error("   or: node skills/role-grill/evals/run-eval.mjs --bench [count]");
+    process.exit(1);
+  }
+
+  const raw = JSON.parse(readFileSync(resolve(process.cwd(), fileArg), "utf8"));
+  const result = evaluateScorecard(raw);
+  if (jsonMode) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(formatReport(result));
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`Evaluation error: ${err.message}`);
+    process.exit(1);
+  }
+}

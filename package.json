@@ -1,0 +1,14 @@
+{
+  "name": "role-grill",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Purpose Grill agent interview skill and deterministic Node role-fit eval suite.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test evals/run-eval.test.mjs",
+    "eval": "node evals/run-eval.mjs",
+    "bench": "node evals/run-eval.mjs --bench 100"
+  }
+}
