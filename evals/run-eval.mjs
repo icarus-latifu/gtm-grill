@@ -8,14 +8,29 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
 const DEFAULT_RUBRIC_PATH = resolve(ROOT, "rubric.json");
 const ROLE_EVAL_SCHEMA_PATH = resolve(ROOT, "schemas/role-eval.schema.json");
+const ROLE_EVAL_INPUT_SCHEMA_PATH = resolve(ROOT, "schemas/role-eval-input.schema.json");
+const MIN_EVIDENCE_LENGTH = 20;
+const CUSTOM_DEALBREAKER_PREFIX = "custom:";
 
-let cachedSchema = null;
+const schemaCache = new Map();
+
+function loadSchema(schemaPath) {
+  if (!schemaCache.has(schemaPath)) {
+    schemaCache.set(schemaPath, JSON.parse(readFileSync(schemaPath, "utf8")));
+  }
+  return schemaCache.get(schemaPath);
+}
 
 function loadRoleEvalSchema() {
-  if (!cachedSchema) {
-    cachedSchema = JSON.parse(readFileSync(ROLE_EVAL_SCHEMA_PATH, "utf8"));
-  }
-  return cachedSchema;
+  return loadSchema(ROLE_EVAL_SCHEMA_PATH);
+}
+
+function loadRoleEvalInputSchema() {
+  return loadSchema(ROLE_EVAL_INPUT_SCHEMA_PATH);
+}
+
+export function parseScorecardJson(text) {
+  return JSON.parse(text.replace(/^\uFEFF/, ""));
 }
 
 export function loadRubric(rubricPath = DEFAULT_RUBRIC_PATH) {
@@ -53,8 +68,14 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new Error("Scorecard input must be a JSON object.");
   }
-  if (!Array.isArray(input.dimensions) || input.dimensions.length === 0) {
-    throw new Error("Scorecard must contain a non-empty dimensions array.");
+  const inputErrors = validateAgainstSchema(input, loadRoleEvalInputSchema());
+  if (inputErrors.length > 0) {
+    throw new Error(`Scorecard input failed schema validation:\n${inputErrors.join("\n")}`);
+  }
+  if (input.rubricVersion !== rubric.version) {
+    throw new Error(
+      `Scorecard rubricVersion "${input.rubricVersion}" does not match rubric version "${rubric.version}".`
+    );
   }
 
   const rubricById = new Map(rubric.dimensions.map((d) => [d.id, d]));
@@ -62,9 +83,6 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
   const normalizedDimensions = [];
 
   for (const dim of input.dimensions) {
-    if (!dim || typeof dim !== "object") {
-      throw new Error("Each dimension entry must be an object.");
-    }
     const spec = rubricById.get(dim.id);
     if (!spec) {
       throw new Error(`Unknown rubric dimension "${dim.id}".`);
@@ -74,19 +92,21 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
     }
     seenIds.add(dim.id);
 
-    if (typeof dim.score !== "number" || !Number.isInteger(dim.score) || dim.score < 1 || dim.score > 5) {
-      throw new Error(`Dimension "${dim.id}" score must be an integer between 1 and 5, got ${dim.score}.`);
-    }
     if (dim.weight !== undefined && Math.abs(dim.weight - spec.weight) > 1e-6) {
       throw new Error(`Dimension "${dim.id}" weight ${dim.weight} does not match rubric weight ${spec.weight}.`);
     }
-    if (typeof dim.evidence !== "string" || dim.evidence.trim().length < 5) {
-      throw new Error(`Dimension "${dim.id}" must include evidence of at least 5 characters.`);
+    if (dim.label !== undefined && dim.label !== spec.label) {
+      throw new Error(`Dimension "${dim.id}" label "${dim.label}" does not match rubric label "${spec.label}".`);
+    }
+    if (dim.evidence.trim().length < MIN_EVIDENCE_LENGTH) {
+      throw new Error(
+        `Dimension "${dim.id}" must include evidence of at least ${MIN_EVIDENCE_LENGTH} characters.`
+      );
     }
 
     normalizedDimensions.push({
       id: spec.id,
-      label: dim.label || spec.label,
+      label: spec.label,
       weight: spec.weight,
       score: dim.score,
       evidence: dim.evidence.trim()
@@ -101,9 +121,23 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
     throw new Error(`Missing required rubric dimensions: ${missingDimensions.join(", ")}`);
   }
 
-  const dealbreakersTriggered = Array.isArray(input.dealbreakersTriggered)
-    ? input.dealbreakersTriggered
-    : [];
+  const dealbreakerCatalog = new Map((rubric.dealbreakers || []).map((d) => [d.id, d]));
+  const dealbreakersTriggered = [];
+  for (const flag of input.dealbreakersTriggered) {
+    const isCustom =
+      flag.startsWith(CUSTOM_DEALBREAKER_PREFIX) &&
+      flag.slice(CUSTOM_DEALBREAKER_PREFIX.length).trim().length > 0;
+    if (!dealbreakerCatalog.has(flag) && !isCustom) {
+      throw new Error(
+        `Unknown dealbreaker "${flag}". Use a rubric id (${[...dealbreakerCatalog.keys()].join(", ")}) ` +
+          `or "${CUSTOM_DEALBREAKER_PREFIX}<description>". Use an empty array when none are triggered.`
+      );
+    }
+    if (dealbreakersTriggered.includes(flag)) {
+      throw new Error(`Duplicate dealbreaker "${flag}".`);
+    }
+    dealbreakersTriggered.push(flag);
+  }
 
   const weightedScore = computeWeightedScore(normalizedDimensions);
   const verdict = determineVerdict(
@@ -117,7 +151,7 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
     roleTitle: input.roleTitle,
     company: input.company,
     evaluatedAt: input.evaluatedAt,
-    rubricVersion: input.rubricVersion || rubric.version,
+    rubricVersion: rubric.version,
     dimensions: normalizedDimensions,
     dealbreakersTriggered,
     weightedScore,
@@ -140,12 +174,15 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
     .filter((dim) => dim.score <= 3)
     .sort((a, b) => a.score - b.score || b.weight - a.weight);
 
-  const dealbreakerCatalog = new Map((rubric.dealbreakers || []).map((d) => [d.id, d]));
   const dealbreakerDetails = dealbreakersTriggered.map((flag) => {
     const match = dealbreakerCatalog.get(flag);
     return match
       ? { id: flag, label: match.label, description: match.description }
-      : { id: flag, label: flag, description: "Candidate-defined dealbreaker triggered." };
+      : {
+          id: flag,
+          label: flag.slice(CUSTOM_DEALBREAKER_PREFIX.length).trim(),
+          description: "Candidate-defined dealbreaker triggered."
+        };
   });
 
   return {
@@ -153,6 +190,7 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
     breakdown,
     negotiationLevers,
     dealbreakerDetails,
+    declared: { weightedScore: input.weightedScore, verdict: input.verdict },
     declaredMismatch:
       (input.verdict !== undefined && input.verdict !== verdict) ||
       (input.weightedScore !== undefined && Math.abs(input.weightedScore - weightedScore) > 0.1)
@@ -195,7 +233,20 @@ export function formatReport(result) {
   lines.push("");
   lines.push(`VERDICT: ${scorecard.verdict}`);
   lines.push(`Rationale: ${scorecard.rationale}`);
+  if (result.declaredMismatch) {
+    lines.push(formatMismatch(result));
+  }
   return lines.join("\n");
+}
+
+export function formatMismatch(result) {
+  const { declared, scorecard } = result;
+  const declaredScore = declared.weightedScore === undefined ? "(none)" : declared.weightedScore;
+  const declaredVerdict = declared.verdict === undefined ? "(none)" : declared.verdict;
+  return (
+    `MISMATCH: input declared ${declaredVerdict} / ${declaredScore} but scorer computed ` +
+    `${scorecard.verdict} / ${scorecard.weightedScore}. Fix the scorecard JSON and re-run; never hand-edit the verdict.`
+  );
 }
 
 function buildSyntheticScorecards(count, rubric) {
@@ -276,12 +327,18 @@ function main(argv) {
     process.exit(1);
   }
 
-  const raw = JSON.parse(readFileSync(resolve(process.cwd(), fileArg), "utf8"));
+  const raw = parseScorecardJson(readFileSync(resolve(process.cwd(), fileArg), "utf8"));
   const result = evaluateScorecard(raw);
   if (jsonMode) {
     console.log(JSON.stringify(result, null, 2));
   } else {
     console.log(formatReport(result));
+  }
+  if (result.declaredMismatch) {
+    if (jsonMode) {
+      console.error(formatMismatch(result));
+    }
+    process.exitCode = 2;
   }
 }
 

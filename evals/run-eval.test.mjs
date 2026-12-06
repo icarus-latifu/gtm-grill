@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
-import { evaluateScorecard, loadRubric, runBenchmark } from "./run-eval.mjs";
+import { evaluateScorecard, loadRubric, runBenchmark, parseScorecardJson } from "./run-eval.mjs";
 import { validateAgainstSchema } from "../scripts/validate-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -12,8 +13,24 @@ const ROOT = resolve(HERE, "..");
 const FIXTURES_DIR = resolve(HERE, "fixtures");
 const SCHEMA = JSON.parse(readFileSync(resolve(ROOT, "schemas/role-eval.schema.json"), "utf8"));
 
+const INPUT_SCHEMA = JSON.parse(
+  readFileSync(resolve(ROOT, "schemas/role-eval-input.schema.json"), "utf8")
+);
+const SCRIPT_PATH = resolve(HERE, "run-eval.mjs");
+
 function loadFixture(name) {
   return JSON.parse(readFileSync(resolve(FIXTURES_DIR, name), "utf8"));
+}
+
+function runCli(scorecard, extraArgs = [], { bom = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "role-grill-"));
+  try {
+    const file = join(dir, "scorecard.json");
+    writeFileSync(file, (bom ? "\uFEFF" : "") + JSON.stringify(scorecard, null, 2), "utf8");
+    return spawnSync(process.execPath, [SCRIPT_PATH, file, ...extraArgs], { encoding: "utf8" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 test("strong-fit.json conforms to schema and yields GO", () => {
@@ -95,7 +112,7 @@ test("unknown dimensions, duplicates, and out-of-range scores throw validation e
 
   const badScore = loadFixture("strong-fit.json");
   badScore.dimensions[0] = { ...badScore.dimensions[0], score: 6 };
-  assert.throws(() => evaluateScorecard(badScore), /integer between 1 and 5/);
+  assert.throws(() => evaluateScorecard(badScore), /dimensions\[0\]\.score: value 6 > maximum 5/);
 });
 
 test("rubric weights sum to 1.0 and benchmark returns deterministic verdict counts", () => {
@@ -131,4 +148,155 @@ test("CLI prints dimension breakdown, weighted score, dealbreakers, and WALK_AWA
   assert.match(output, /status-only-motivation/);
   assert.match(output, /ai-obsolescence-trap/);
   assert.match(output, /VERDICT: WALK_AWAY/);
+});
+
+test("malformed dealbreakersTriggered never silently yields GO", () => {
+  for (const [desc, mutate, pattern] of [
+    ["string", (f) => (f.dealbreakersTriggered = "phantom-mandate"), /dealbreakersTriggered: expected type array/],
+    ["object", (f) => (f.dealbreakersTriggered = { id: "phantom-mandate" }), /expected type array/],
+    ["missing key", (f) => delete f.dealbreakersTriggered, /missing required property "dealbreakersTriggered"/],
+    [
+      "misnamed key",
+      (f) => {
+        f.dealbreakers = f.dealbreakersTriggered;
+        delete f.dealbreakersTriggered;
+      },
+      /unexpected property "dealbreakers"/
+    ],
+    ["non-string item", (f) => (f.dealbreakersTriggered = [42]), /dealbreakersTriggered\[0\]: expected type string/]
+  ]) {
+    const fixture = loadFixture("strong-fit.json");
+    mutate(fixture);
+    assert.throws(() => evaluateScorecard(fixture), pattern, desc);
+  }
+});
+
+test("unknown top-level keys and wrong field types are rejected", () => {
+  const extra = loadFixture("strong-fit.json");
+  extra.notes = "free text";
+  assert.throws(() => evaluateScorecard(extra), /unexpected property "notes"/);
+
+  const wrongType = loadFixture("strong-fit.json");
+  wrongType.roleTitle = 42;
+  assert.throws(() => evaluateScorecard(wrongType), /roleTitle: expected type string/);
+});
+
+test("placeholder dealbreakers are rejected; custom: dealbreakers force WALK_AWAY", () => {
+  for (const placeholder of ["none", "N/A", "", "custom:", "custom:   "]) {
+    const fixture = loadFixture("strong-fit.json");
+    fixture.dealbreakersTriggered = [placeholder];
+    assert.throws(() => evaluateScorecard(fixture), /dealbreaker|minLength/, placeholder);
+  }
+
+  const custom = loadFixture("strong-fit.json");
+  custom.dealbreakersTriggered = ["custom:Requires relocation away from family"];
+  delete custom.verdict;
+  delete custom.weightedScore;
+  const result = evaluateScorecard(custom);
+  assert.equal(result.scorecard.verdict, "WALK_AWAY");
+  assert.deepEqual(result.dealbreakerDetails, [
+    {
+      id: "custom:Requires relocation away from family",
+      label: "Requires relocation away from family",
+      description: "Candidate-defined dealbreaker triggered."
+    }
+  ]);
+
+  const duplicate = loadFixture("strong-fit.json");
+  duplicate.dealbreakersTriggered = ["phantom-mandate", "phantom-mandate"];
+  assert.throws(() => evaluateScorecard(duplicate), /Duplicate dealbreaker/);
+});
+
+test("weight, label, rubricVersion, and date mismatches are rejected", () => {
+  const stringWeight = loadFixture("strong-fit.json");
+  stringWeight.dimensions[0].weight = "abc";
+  assert.throws(() => evaluateScorecard(stringWeight), /dimensions\[0\]\.weight: expected type number/);
+
+  const wrongWeight = loadFixture("strong-fit.json");
+  wrongWeight.dimensions[0].weight = 0.3;
+  assert.throws(() => evaluateScorecard(wrongWeight), /does not match rubric weight 0\.25/);
+
+  const wrongLabel = loadFixture("strong-fit.json");
+  wrongLabel.dimensions[0].label = "Vibes";
+  assert.throws(() => evaluateScorecard(wrongLabel), /label "Vibes" does not match rubric label/);
+
+  const wrongVersion = loadFixture("strong-fit.json");
+  wrongVersion.rubricVersion = "0.9.0";
+  assert.throws(() => evaluateScorecard(wrongVersion), /does not match rubric version/);
+
+  for (const badDate of ["2026-99-99", "2026-02-30", "06/12/2026"]) {
+    const fixture = loadFixture("strong-fit.json");
+    fixture.evaluatedAt = badDate;
+    assert.throws(() => evaluateScorecard(fixture), /calendar date/, badDate);
+  }
+});
+
+test("missing or too-short evidence is rejected", () => {
+  const missing = loadFixture("strong-fit.json");
+  delete missing.dimensions[1].evidence;
+  assert.throws(() => evaluateScorecard(missing), /dimensions\[1\]: missing required property "evidence"/);
+
+  const short = loadFixture("strong-fit.json");
+  short.dimensions[1].evidence = "aaaaa";
+  assert.throws(() => evaluateScorecard(short), /evidence: string length 5 < minLength 20/);
+
+  const padded = loadFixture("strong-fit.json");
+  padded.dimensions[1].evidence = "   short evidence     ";
+  assert.throws(() => evaluateScorecard(padded), /evidence of at least 20 characters/);
+});
+
+test("weightedScore and verdict are optional input fields", () => {
+  const fixture = loadFixture("strong-fit.json");
+  delete fixture.weightedScore;
+  delete fixture.verdict;
+  delete fixture.dimensions[0].label;
+  delete fixture.dimensions[0].weight;
+  assert.deepEqual(validateAgainstSchema(fixture, INPUT_SCHEMA), []);
+
+  const result = evaluateScorecard(fixture);
+  assert.equal(result.scorecard.verdict, "GO");
+  assert.equal(result.scorecard.weightedScore, 89);
+  assert.equal(result.scorecard.dimensions[0].label, "Purpose alignment");
+  assert.equal(result.declaredMismatch, false);
+  assert.deepEqual(validateAgainstSchema(result.scorecard, SCHEMA), []);
+});
+
+test("UTF-8 BOM input is accepted by the parser and the CLI", () => {
+  const fixture = loadFixture("strong-fit.json");
+  assert.equal(parseScorecardJson("\uFEFF" + JSON.stringify(fixture)).company, fixture.company);
+
+  const res = runCli(fixture, [], { bom: true });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /VERDICT: GO/);
+});
+
+test("CLI --json emits the full machine-readable result", () => {
+  const res = runCli(loadFixture("borderline.json"), ["--json"]);
+  assert.equal(res.status, 0, res.stderr);
+  const parsed = JSON.parse(res.stdout);
+  assert.equal(parsed.scorecard.verdict, "NEGOTIATE");
+  assert.equal(parsed.scorecard.weightedScore, 68);
+  assert.equal(parsed.declaredMismatch, false);
+  assert.ok(Array.isArray(parsed.breakdown) && parsed.breakdown.length === 6);
+  assert.ok(Array.isArray(parsed.negotiationLevers));
+});
+
+test("CLI exits 1 on invalid input and 2 with a MISMATCH line on declared verdict drift", () => {
+  const invalid = loadFixture("strong-fit.json");
+  invalid.dealbreakersTriggered = "none";
+  const bad = runCli(invalid);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /Evaluation error: Scorecard input failed schema validation/);
+
+  const drift = loadFixture("strong-fit.json");
+  drift.dealbreakersTriggered = ["phantom-mandate"];
+  const text = runCli(drift);
+  assert.equal(text.status, 2);
+  assert.match(text.stdout, /VERDICT: WALK_AWAY/);
+  assert.match(text.stdout, /MISMATCH: input declared GO \/ 89 but scorer computed WALK_AWAY \/ 89/);
+
+  const json = runCli(drift, ["--json"]);
+  assert.equal(json.status, 2);
+  assert.equal(JSON.parse(json.stdout).declaredMismatch, true);
+  assert.match(json.stderr, /MISMATCH:/);
 });

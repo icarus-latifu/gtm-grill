@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/role-eval-input.schema.json",
+  "title": "Purpose Grill Role Suitability Scorecard Input",
+  "description": "Scorecard written by the agent and fed to evals/run-eval.mjs. weightedScore and verdict are optional: the scorer computes them, and exits non-zero if declared values disagree.",
+  "type": "object",
+  "required": [
+    "roleTitle",
+    "company",
+    "evaluatedAt",
+    "rubricVersion",
+    "dimensions",
+    "dealbreakersTriggered",
+    "rationale"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "roleTitle": { "type": "string", "minLength": 2 },
+    "company": { "type": "string", "minLength": 1 },
+    "evaluatedAt": { "type": "string", "format": "date" },
+    "rubricVersion": { "type": "string", "minLength": 1 },
+    "dimensions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "score", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1 },
+          "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+          "score": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "evidence": { "type": "string", "minLength": 20 }
+        }
+      }
+    },
+    "dealbreakersTriggered": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "weightedScore": { "type": "number", "minimum": 0, "maximum": 100 },
+    "verdict": { "type": "string", "enum": ["GO", "NEGOTIATE", "WALK_AWAY"] },
+    "rationale": { "type": "string", "minLength": 10 }
+  }
+}
