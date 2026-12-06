@@ -300,3 +300,87 @@ test("CLI exits 1 on invalid input and 2 with a MISMATCH line on declared verdic
   assert.equal(JSON.parse(json.stdout).declaredMismatch, true);
   assert.match(json.stderr, /MISMATCH:/);
 });
+
+function withScores(scores, overrides = {}) {
+  const fixture = loadFixture("strong-fit.json");
+  fixture.dimensions = fixture.dimensions.map((d, idx) => ({ ...d, score: scores[idx] }));
+  delete fixture.weightedScore;
+  delete fixture.verdict;
+  return { ...fixture, ...overrides };
+}
+
+test("exact verdict boundaries at 54/55 and 74/75", () => {
+  // Order: purpose, ai, autonomy, energy, compensation, org-trust.
+  const cases = [
+    [[4, 3, 3, 2, 1, 1], 54, "WALK_AWAY"],
+    [[3, 4, 3, 2, 1, 2], 55, "NEGOTIATE"],
+    [[4, 3, 4, 4, 4, 3], 74, "NEGOTIATE"],
+    [[4, 4, 4, 3, 4, 3], 75, "GO"]
+  ];
+  for (const [scores, expectedScore, expectedVerdict] of cases) {
+    const result = evaluateScorecard(withScores(scores));
+    assert.equal(result.scorecard.weightedScore, expectedScore, scores.join(","));
+    assert.equal(result.scorecard.verdict, expectedVerdict, scores.join(","));
+  }
+});
+
+test("all-3s scorecard scores 60 and yields NEGOTIATE", () => {
+  const result = evaluateScorecard(withScores([3, 3, 3, 3, 3, 3]));
+  assert.equal(result.scorecard.weightedScore, 60);
+  assert.equal(result.scorecard.verdict, "NEGOTIATE");
+  assert.deepEqual(
+    result.negotiationLevers.map((d) => d.id),
+    ["autonomy-leverage", "compensation-tradeoff", "org-trust"]
+  );
+  assert.deepEqual(
+    result.concerns.map((d) => d.id),
+    ["purpose-alignment", "ai-resilience", "energy-truth"]
+  );
+});
+
+test("intrinsic dimensions force WALK_AWAY and never appear as negotiation levers", () => {
+  const purposeAndEnergyOne = evaluateScorecard(withScores([1, 5, 5, 1, 5, 5]));
+  assert.equal(purposeAndEnergyOne.scorecard.weightedScore, 68);
+  assert.equal(purposeAndEnergyOne.scorecard.verdict, "WALK_AWAY");
+  assert.match(purposeAndEnergyOne.verdictReason, /Intrinsic dimension scored 1: purpose-alignment, energy-truth/);
+  assert.deepEqual(purposeAndEnergyOne.negotiationLevers, []);
+  assert.deepEqual(
+    purposeAndEnergyOne.concerns.map((d) => d.id),
+    ["purpose-alignment", "energy-truth"]
+  );
+
+  const energyOne = evaluateScorecard(withScores([5, 5, 5, 1, 5, 5]));
+  assert.equal(energyOne.scorecard.verdict, "WALK_AWAY");
+
+  const bothTwo = evaluateScorecard(withScores([2, 5, 5, 2, 5, 5]));
+  assert.equal(bothTwo.scorecard.weightedScore, 76);
+  assert.equal(bothTwo.scorecard.verdict, "WALK_AWAY");
+  assert.match(bothTwo.verdictReason, /All intrinsic dimensions scored 2 or lower/);
+
+  const oneWeak = evaluateScorecard(withScores([2, 5, 5, 3, 5, 5]));
+  assert.equal(oneWeak.scorecard.verdict, "NEGOTIATE");
+  assert.deepEqual(oneWeak.negotiationLevers, []);
+  assert.deepEqual(oneWeak.concerns.map((d) => d.id), ["purpose-alignment", "energy-truth"]);
+});
+
+test("negotiation levers sort by score ascending, then weight descending", () => {
+  const byScore = evaluateScorecard(withScores([4, 4, 3, 4, 2, 1]));
+  assert.deepEqual(
+    byScore.negotiationLevers.map((d) => d.id),
+    ["org-trust", "compensation-tradeoff", "autonomy-leverage"]
+  );
+
+  const byWeight = evaluateScorecard(withScores([4, 4, 3, 4, 3, 3]));
+  assert.deepEqual(
+    byWeight.negotiationLevers.map((d) => d.id),
+    ["autonomy-leverage", "compensation-tradeoff", "org-trust"]
+  );
+});
+
+test("CLI text report prints the verdict reason and concerns separately from levers", () => {
+  const res = runCli(withScores([2, 5, 5, 3, 5, 5]));
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /Concerns to resolve yourself/);
+  assert.doesNotMatch(res.stdout, /Negotiation levers/);
+  assert.match(res.stdout, /Reason: Weighted score 79 clears 75, but a dimension scored below 3\./);
+});

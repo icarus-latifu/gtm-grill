@@ -1,12 +1,25 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Purpose Grill Role Suitability Rubric",
   "description": "Weighted rubric for evaluating whether a candidate truly wants a target role in a shifting Sales, GTM, and Marketing market.",
   "thresholds": {
     "goMinScore": 75,
     "goMinDimensionScore": 3,
-    "negotiateMinScore": 55
+    "negotiateMinScore": 55,
+    "intrinsicWalkAwayScore": 1,
+    "intrinsicBothWeakMaxScore": 2,
+    "weakDimensionMaxScore": 3
   },
+  "intrinsicDimensions": ["purpose-alignment", "energy-truth"],
+  "negotiableDimensions": ["autonomy-leverage", "compensation-tradeoff", "org-trust"],
+  "verdictRules": [
+    "Any triggered dealbreaker forces WALK_AWAY.",
+    "Intrinsic dimensions (purpose-alignment, energy-truth) cannot be negotiated: a score of 1 in either, or both scored 2 or lower, forces WALK_AWAY.",
+    "A weighted score below negotiateMinScore forces WALK_AWAY.",
+    "A weighted score of at least goMinScore with every dimension at least goMinDimensionScore yields GO.",
+    "Everything else yields NEGOTIATE.",
+    "Negotiation levers come only from negotiableDimensions scored weakDimensionMaxScore or lower; other weak dimensions are listed as concerns the candidate must resolve themselves."
+  ],
   "dimensions": [
     {
       "id": "purpose-alignment",

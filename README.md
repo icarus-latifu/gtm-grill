@@ -25,11 +25,16 @@ Purpose Grill helps a candidate test whether they genuinely want a target role i
 | `compensation-tradeoff` | 10% | Reward relative to hours, travel, and opportunity cost |
 | `org-trust` | 10% | Manager candor, committed budget, and concrete 90-day scope |
 
-Verdict rules in `evals/run-eval.mjs`:
+`purpose-alignment` and `energy-truth` are **intrinsic**: no offer change can fix them. `autonomy-leverage`, `compensation-tradeoff`, and `org-trust` are **negotiable** with the employer. Both lists live in `rubric.json`.
+
+Verdict rules in `evals/run-eval.mjs`, applied in order:
 1. Any triggered dealbreaker forces `WALK_AWAY`, even if the numeric score is high.
-2. Any weighted score below `55` yields `WALK_AWAY`.
-3. A weighted score of `75` or higher with every dimension scored at least `3` yields `GO`.
-4. All remaining cases yield `NEGOTIATE` and list every dimension scored `3` or lower as a pre-offer negotiation ask.
+2. An intrinsic dimension scored `1`, or both intrinsic dimensions scored `2` or lower, forces `WALK_AWAY`.
+3. Any weighted score below `55` yields `WALK_AWAY`.
+4. A weighted score of `75` or higher with every dimension scored at least `3` yields `GO`.
+5. All remaining cases yield `NEGOTIATE`.
+
+Every report prints the reason for its verdict. Negotiable dimensions scored `3` or lower are listed as pre-offer negotiation levers. Every other dimension scored `3` or lower is listed separately as a concern you have to resolve yourself, because the employer cannot negotiate it away.
 
 ## Using the skill
 

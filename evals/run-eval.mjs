@@ -42,6 +42,12 @@ export function loadRubric(rubricPath = DEFAULT_RUBRIC_PATH) {
   if (Math.abs(totalWeight - 1) > 1e-6) {
     throw new Error(`Rubric dimension weights must sum to 1.0, got ${totalWeight}`);
   }
+  const dimensionIds = new Set(rubric.dimensions.map((d) => d.id));
+  for (const key of ["intrinsicDimensions", "negotiableDimensions"]) {
+    if (!Array.isArray(rubric[key]) || rubric[key].some((id) => !dimensionIds.has(id))) {
+      throw new Error(`Rubric ${key} must be an array of rubric dimension ids.`);
+    }
+  }
   return rubric;
 }
 
@@ -50,18 +56,49 @@ export function computeWeightedScore(dimensions) {
   return Math.round(raw * 10) / 10;
 }
 
-export function determineVerdict(weightedScore, dimensions, dealbreakersTriggered, thresholds) {
+export function determineVerdict(weightedScore, dimensions, dealbreakersTriggered, rubric) {
+  const { thresholds } = rubric;
   if (dealbreakersTriggered.length > 0) {
-    return "WALK_AWAY";
+    return { verdict: "WALK_AWAY", reason: `Dealbreaker triggered: ${dealbreakersTriggered.join(", ")}.` };
+  }
+  const intrinsic = dimensions.filter((d) => rubric.intrinsicDimensions.includes(d.id));
+  const fatal = intrinsic.filter((d) => d.score <= thresholds.intrinsicWalkAwayScore);
+  if (fatal.length > 0) {
+    return {
+      verdict: "WALK_AWAY",
+      reason: `Intrinsic dimension scored ${thresholds.intrinsicWalkAwayScore}: ${fatal
+        .map((d) => d.id)
+        .join(", ")}. Purpose and energy cannot be negotiated into an offer.`
+    };
+  }
+  if (intrinsic.length > 1 && intrinsic.every((d) => d.score <= thresholds.intrinsicBothWeakMaxScore)) {
+    return {
+      verdict: "WALK_AWAY",
+      reason: `All intrinsic dimensions scored ${thresholds.intrinsicBothWeakMaxScore} or lower: ${intrinsic
+        .map((d) => d.id)
+        .join(", ")}. Purpose and energy cannot be negotiated into an offer.`
+    };
   }
   if (weightedScore < thresholds.negotiateMinScore) {
-    return "WALK_AWAY";
+    return {
+      verdict: "WALK_AWAY",
+      reason: `Weighted score ${weightedScore} is below ${thresholds.negotiateMinScore}.`
+    };
   }
   const minDimScore = Math.min(...dimensions.map((d) => d.score));
   if (weightedScore >= thresholds.goMinScore && minDimScore >= thresholds.goMinDimensionScore) {
-    return "GO";
+    return {
+      verdict: "GO",
+      reason: `Weighted score ${weightedScore} is at least ${thresholds.goMinScore} and every dimension is ${thresholds.goMinDimensionScore} or higher.`
+    };
   }
-  return "NEGOTIATE";
+  return {
+    verdict: "NEGOTIATE",
+    reason:
+      weightedScore < thresholds.goMinScore
+        ? `Weighted score ${weightedScore} is at least ${thresholds.negotiateMinScore} but below ${thresholds.goMinScore}.`
+        : `Weighted score ${weightedScore} clears ${thresholds.goMinScore}, but a dimension scored below ${thresholds.goMinDimensionScore}.`
+  };
 }
 
 export function evaluateScorecard(input, rubric = loadRubric()) {
@@ -140,11 +177,11 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
   }
 
   const weightedScore = computeWeightedScore(normalizedDimensions);
-  const verdict = determineVerdict(
+  const { verdict, reason: verdictReason } = determineVerdict(
     weightedScore,
     normalizedDimensions,
     dealbreakersTriggered,
-    rubric.thresholds
+    rubric
   );
 
   const scorecard = {
@@ -170,9 +207,11 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
     maxPoints: Math.round(dim.weight * 1000) / 10
   }));
 
-  const negotiationLevers = breakdown
-    .filter((dim) => dim.score <= 3)
+  const weakDimensions = breakdown
+    .filter((dim) => dim.score <= rubric.thresholds.weakDimensionMaxScore)
     .sort((a, b) => a.score - b.score || b.weight - a.weight);
+  const negotiationLevers = weakDimensions.filter((dim) => rubric.negotiableDimensions.includes(dim.id));
+  const concerns = weakDimensions.filter((dim) => !rubric.negotiableDimensions.includes(dim.id));
 
   const dealbreakerDetails = dealbreakersTriggered.map((flag) => {
     const match = dealbreakerCatalog.get(flag);
@@ -187,8 +226,10 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
 
   return {
     scorecard,
+    verdictReason,
     breakdown,
     negotiationLevers,
+    concerns,
     dealbreakerDetails,
     declared: { weightedScore: input.weightedScore, verdict: input.verdict },
     declaredMismatch:
@@ -198,7 +239,7 @@ export function evaluateScorecard(input, rubric = loadRubric()) {
 }
 
 export function formatReport(result) {
-  const { scorecard, breakdown, negotiationLevers, dealbreakerDetails } = result;
+  const { scorecard, verdictReason, breakdown, negotiationLevers, concerns, dealbreakerDetails } = result;
   const lines = [];
   lines.push(`Role: ${scorecard.roleTitle} @ ${scorecard.company}`);
   lines.push(`Evaluated: ${scorecard.evaluatedAt} | Rubric: v${scorecard.rubricVersion}`);
@@ -224,14 +265,22 @@ export function formatReport(result) {
   }
 
   if (scorecard.verdict === "NEGOTIATE" && negotiationLevers.length > 0) {
-    lines.push("Negotiation levers (dimensions scored 3 or below):");
+    lines.push("Negotiation levers (negotiable dimensions scored 3 or below):");
     for (const lever of negotiationLevers) {
       lines.push(`  - ${lever.label} (${lever.score}/5): ${lever.evidence}`);
     }
   }
 
+  if (concerns.length > 0) {
+    lines.push("Concerns to resolve yourself (not negotiable with the employer):");
+    for (const concern of concerns) {
+      lines.push(`  - ${concern.label} (${concern.score}/5): ${concern.evidence}`);
+    }
+  }
+
   lines.push("");
   lines.push(`VERDICT: ${scorecard.verdict}`);
+  lines.push(`Reason: ${verdictReason}`);
   lines.push(`Rationale: ${scorecard.rationale}`);
   if (result.declaredMismatch) {
     lines.push(formatMismatch(result));
