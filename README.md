@@ -10,9 +10,11 @@ Purpose Grill helps a candidate test whether they genuinely want a target role i
 
 - `SKILL.md` defines the agent interview protocol.
 - `rubric.json` defines the six weighted dimensions, scoring anchors, thresholds, and five hard dealbreakers.
-- `evals/run-eval.mjs` validates scorecards against `schemas/role-eval.schema.json`, computes the deterministic weighted score, and outputs `GO`, `NEGOTIATE`, or `WALK_AWAY`.
+- `schemas/role-eval-input.schema.json` defines the scorecard the agent writes (`weightedScore` and `verdict` optional).
+- `schemas/role-eval.schema.json` defines the normalized scorecard the runner emits.
+- `evals/run-eval.mjs` validates input scorecards, computes the deterministic weighted score, and outputs `GO`, `NEGOTIATE`, or `WALK_AWAY` with a reason. It exits `1` on invalid input and `2` when a declared verdict or score disagrees with the computed one.
 - `evals/fixtures/` contains three reference scorecards (`strong-fit.json`, `status-trap.json`, `borderline.json`).
-- `evals/run-eval.test.mjs` verifies verdicts, dealbreaker overrides, validation errors, CLI output, and throughput.
+- `evals/run-eval.test.mjs` verifies verdicts, boundaries, dealbreaker and intrinsic-dimension overrides, validation errors, and CLI output.
 
 ## Rubric weights and verdict rules
 
@@ -38,13 +40,13 @@ Every report prints the reason for its verdict. Negotiable dimensions scored `3`
 
 ## Using the skill
 
-Copy `SKILL.md` into your agent skills folder (or reference it directly from this repository) and prompt your agent with a job description and your personal career criteria notes:
+Clone or copy this **whole directory** into your agent skills folder (for example `~/.claude/skills/role-grill/`). `SKILL.md` alone is not enough: it reads `rubric.json` and `schemas/`, and runs `evals/run-eval.mjs`, all relative to its own directory. Then prompt your agent with a job description and your personal career criteria notes:
 
 ```text
 Run role-grill on this job description and my Context/ notes before I reply to the recruiter.
 ```
 
-At the end of the rounds, the agent writes a JSON scorecard and verifies it with `run-eval.mjs`.
+At the end of the rounds, the agent writes a JSON scorecard to `role-grill-scorecards/` in your working directory and verifies it with `run-eval.mjs`.
 
 ## Running the eval CLI and tests
 
@@ -58,8 +60,12 @@ node evals/run-eval.mjs evals/fixtures/status-trap.json
 node evals/run-eval.mjs evals/fixtures/strong-fit.json --json
 
 # Run unit and CLI tests
-node --test evals/run-eval.test.mjs
+npm test
 
 # Run the 100-scorecard benchmark
 node evals/run-eval.mjs --bench 100
 ```
+
+## License
+
+MIT. See `LICENSE`.
