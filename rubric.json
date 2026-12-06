@@ -1,0 +1,130 @@
+{
+  "version": "1.1.0",
+  "title": "Purpose Grill Role Suitability Rubric",
+  "description": "Weighted rubric for evaluating whether a candidate truly wants a target role in a shifting Sales, GTM, and Marketing market.",
+  "thresholds": {
+    "goMinScore": 75,
+    "goMinDimensionScore": 3,
+    "negotiateMinScore": 55,
+    "intrinsicWalkAwayScore": 1,
+    "intrinsicBothWeakMaxScore": 2,
+    "weakDimensionMaxScore": 3
+  },
+  "intrinsicDimensions": ["purpose-alignment", "energy-truth"],
+  "negotiableDimensions": ["autonomy-leverage", "compensation-tradeoff", "org-trust"],
+  "verdictRules": [
+    "Any triggered dealbreaker forces WALK_AWAY.",
+    "Intrinsic dimensions (purpose-alignment, energy-truth) cannot be negotiated: a score of 1 in either, or both scored 2 or lower, forces WALK_AWAY.",
+    "A weighted score below negotiateMinScore forces WALK_AWAY.",
+    "A weighted score of at least goMinScore with every dimension at least goMinDimensionScore yields GO.",
+    "Everything else yields NEGOTIATE.",
+    "Negotiation levers come only from negotiableDimensions scored weakDimensionMaxScore or lower; other weak dimensions are listed as concerns the candidate must resolve themselves."
+  ],
+  "dimensions": [
+    {
+      "id": "purpose-alignment",
+      "label": "Purpose alignment",
+      "weight": 0.25,
+      "questionFocus": "Does the real weekly problem match work you want to build over two or more years?",
+      "anchors": {
+        "1": "Purely chasing a title, logo, or short-term escape with no pull toward the actual problem.",
+        "2": "Surface interest in the sector, but core weekly outcomes feel hollow.",
+        "3": "Reasonable mission overlap, though some priorities feel secondary.",
+        "4": "Clear alignment between the team's problems and your stated career direction.",
+        "5": "Direct match with the exact problems and sector impact you want to own."
+      }
+    },
+    {
+      "id": "ai-resilience",
+      "label": "AI resilience and skill direction",
+      "weight": 0.20,
+      "questionFocus": "Does this role build durable human judgment and system-design skills, or trap you in shrinking manual output?",
+      "anchors": {
+        "1": "Mostly repetitive production work already being automated with no path to systems ownership.",
+        "2": "Heavy manual execution with vague promises of future tooling autonomy.",
+        "3": "Mixed workflow; some modern tooling paired with legacy reporting busywork.",
+        "4": "Clear scope to redesign workflows, run evals, and raise team capability.",
+        "5": "Core mandate is building AI-assisted systems, taste calibration, and durable team capability."
+      }
+    },
+    {
+      "id": "autonomy-leverage",
+      "label": "Autonomy and decision leverage",
+      "weight": 0.20,
+      "questionFocus": "Do you control priorities, systems, and measurable outcomes, or only execute handed-down tickets?",
+      "anchors": {
+        "1": "Order-taking role with multiple approval bottlenecks and no ownership of outcomes.",
+        "2": "Limited influence; strategy is locked above you with little room to reshape process.",
+        "3": "Moderate autonomy inside a narrow lane, dependent on peer buy-in.",
+        "4": "Direct ownership of roadmap, tooling choices, and success metrics.",
+        "5": "High-trust mandate with budget authority and clear executive backing."
+      }
+    },
+    {
+      "id": "energy-truth",
+      "label": "Energy and Tuesday-afternoon truth",
+      "weight": 0.15,
+      "questionFocus": "Strip away the LinkedIn headline and brand name: do you want the unglamorous Tuesday afternoon work?",
+      "anchors": {
+        "1": "Dread the actual weekly tasks once the novelty of the offer wears off.",
+        "2": "Mostly draining routines tolerated only for external status.",
+        "3": "Balanced mix of energizing work and tolerable administrative drag.",
+        "4": "Genuinely look forward to most weekly sessions and collaborator interactions.",
+        "5": "The messy core craft gives you energy even if nobody outside the company sees the title."
+      }
+    },
+    {
+      "id": "compensation-tradeoff",
+      "label": "Compensation and life trade-off",
+      "weight": 0.10,
+      "questionFocus": "Does total reward fairly cover the hours, commute, travel, and opportunity cost of saying no to other paths?",
+      "anchors": {
+        "1": "Underpaid relative to market and strains non-negotiable life boundaries.",
+        "2": "Below target pay or heavy schedule drag with weak upside.",
+        "3": "Fair market pay with manageable but noticeable trade-offs.",
+        "4": "Strong reward package that protects focus and personal commitments.",
+        "5": "Compelling total reward and schedule flexibility that frees up deep work."
+      }
+    },
+    {
+      "id": "org-trust",
+      "label": "Leadership clarity and trust",
+      "weight": 0.10,
+      "questionFocus": "Are the hiring manager, budget, and 90-day expectations concrete, or do answers stay vague under pressure?",
+      "anchors": {
+        "1": "Conflicting goals, shifting org chart, or defensive answers during interviews.",
+        "2": "Unproven sponsor with unclear budget and ambiguous success criteria.",
+        "3": "Decent manager intent, though cross-team alignment is still settling.",
+        "4": "Direct manager, written 90-day outcomes, and honest talk about constraints.",
+        "5": "Proven sponsor with committed budget, candor about risks, and fast decision loops."
+      }
+    }
+  ],
+  "dealbreakers": [
+    {
+      "id": "status-only-motivation",
+      "label": "Status-only motivation",
+      "description": "Candidate admits the primary draw is brand prestige or title while disliking the core weekly work."
+    },
+    {
+      "id": "ai-obsolescence-trap",
+      "label": "AI obsolescence trap",
+      "description": "Role centers on high-volume manual output being automated away with no authority to evolve the workflow."
+    },
+    {
+      "id": "misaligned-values",
+      "label": "Misaligned values",
+      "description": "Business model, ethics, or sector conflicts with the candidate's stated non-negotiables."
+    },
+    {
+      "id": "untenable-life-cost",
+      "label": "Untenable life cost",
+      "description": "Commute, travel, or expected hours breach personal boundaries with no written flexibility."
+    },
+    {
+      "id": "phantom-mandate",
+      "label": "Phantom mandate",
+      "description": "Role advertises transformation or AI leadership without budget, data access, or executive sponsor."
+    }
+  ]
+}

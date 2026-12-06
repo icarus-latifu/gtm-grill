@@ -1,0 +1,54 @@
+{
+  "roleTitle": "Head of AI Enablement and GTM Systems",
+  "company": "Alder Events Group",
+  "evaluatedAt": "2026-12-06",
+  "rubricVersion": "1.1.0",
+  "dimensions": [
+    {
+      "id": "purpose-alignment",
+      "label": "Purpose alignment",
+      "weight": 0.25,
+      "score": 5,
+      "evidence": "Candidate wants to redesign how UK B2B event teams sell and market with practical AI workflows, matching the 24-month company roadmap."
+    },
+    {
+      "id": "ai-resilience",
+      "label": "AI resilience and skill direction",
+      "weight": 0.2,
+      "score": 5,
+      "evidence": "Mandate centers on workflow design, prompt evals, CRM data hygiene, and team coaching rather than manual copy output."
+    },
+    {
+      "id": "autonomy-leverage",
+      "label": "Autonomy and decision leverage",
+      "weight": 0.2,
+      "score": 4,
+      "evidence": "Reports directly to the COO with tooling budget sign-off and authority to sunset redundant agency retainers."
+    },
+    {
+      "id": "energy-truth",
+      "label": "Energy and Tuesday-afternoon truth",
+      "weight": 0.15,
+      "score": 4,
+      "evidence": "Candidate confirmed enjoying live workshops with sales reps and debugging messy attribution pipelines even without an external title."
+    },
+    {
+      "id": "compensation-tradeoff",
+      "label": "Compensation and life trade-off",
+      "weight": 0.1,
+      "score": 4,
+      "evidence": "Base salary meets target band with two hybrid days in London and written flexibility around major event weeks."
+    },
+    {
+      "id": "org-trust",
+      "label": "Leadership clarity and trust",
+      "weight": 0.1,
+      "score": 4,
+      "evidence": "Hiring manager shared written 90-day outcomes and spoke openly about CRM debt before the final round."
+    }
+  ],
+  "dealbreakersTriggered": [],
+  "weightedScore": 89,
+  "verdict": "GO",
+  "rationale": "Strong alignment across purpose, AI-resilient system ownership, and executive trust with zero dealbreakers triggered."
+}
