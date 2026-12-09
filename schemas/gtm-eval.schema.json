@@ -1,21 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/role-eval-input.schema.json",
-  "title": "Purpose Grill Role Suitability Scorecard Input",
-  "description": "Scorecard written by the agent and fed to evals/run-eval.mjs. weightedScore and verdict are optional: the scorer computes them, and exits non-zero if declared values disagree.",
+  "$id": "schemas/gtm-eval.schema.json",
+  "title": "GTM Grill Strategy Readiness Evaluation",
   "type": "object",
   "required": [
-    "roleTitle",
+    "strategyName",
     "company",
     "evaluatedAt",
     "rubricVersion",
     "dimensions",
     "dealbreakersTriggered",
+    "weightedScore",
+    "verdict",
     "rationale"
   ],
   "additionalProperties": false,
   "properties": {
-    "roleTitle": { "type": "string", "minLength": 2 },
+    "strategyName": { "type": "string", "minLength": 2 },
     "company": { "type": "string", "minLength": 1 },
     "evaluatedAt": { "type": "string", "format": "date" },
     "rubricVersion": { "type": "string", "minLength": 1 },
@@ -24,7 +25,7 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "score", "evidence"],
+        "required": ["id", "label", "weight", "score", "evidence"],
         "additionalProperties": false,
         "properties": {
           "id": { "type": "string", "minLength": 1 },
@@ -40,7 +41,7 @@
       "items": { "type": "string", "minLength": 1 }
     },
     "weightedScore": { "type": "number", "minimum": 0, "maximum": 100 },
-    "verdict": { "type": "string", "enum": ["GO", "NEGOTIATE", "WALK_AWAY"] },
+    "verdict": { "type": "string", "enum": ["SHIP", "REWORK", "STOP"] },
     "rationale": { "type": "string", "minLength": 10 }
   }
 }

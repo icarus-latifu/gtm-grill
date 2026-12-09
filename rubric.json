@@ -1,130 +1,135 @@
 {
-  "version": "1.1.0",
-  "title": "Purpose Grill Role Suitability Rubric",
-  "description": "Weighted rubric for evaluating whether a candidate truly wants a target role in a shifting Sales, GTM, and Marketing market.",
+  "version": "1.0.0",
+  "title": "GTM Grill Strategy Readiness Rubric",
+  "description": "Weighted rubric for stress-testing whether a B2B go-to-market strategy is grounded in buyer truth, repeatable distribution, and realistic funnel math before committing budget or headcount.",
   "thresholds": {
-    "goMinScore": 75,
-    "goMinDimensionScore": 3,
-    "negotiateMinScore": 55,
-    "intrinsicWalkAwayScore": 1,
-    "intrinsicBothWeakMaxScore": 2,
+    "shipMinScore": 75,
+    "shipMinDimensionScore": 3,
+    "reworkMinScore": 55,
+    "foundationalStopScore": 1,
+    "foundationalBothWeakMaxScore": 2,
     "weakDimensionMaxScore": 3
   },
-  "intrinsicDimensions": ["purpose-alignment", "energy-truth"],
-  "negotiableDimensions": ["autonomy-leverage", "compensation-tradeoff", "org-trust"],
+  "foundationalDimensions": ["icp-pain-proof", "positioning-differentiation"],
+  "fixableDimensions": [
+    "channel-repeatability",
+    "funnel-conversion-truth",
+    "ai-and-ops-leverage",
+    "resourcing-and-measurement"
+  ],
   "verdictRules": [
-    "Any triggered dealbreaker forces WALK_AWAY.",
-    "Intrinsic dimensions (purpose-alignment, energy-truth) cannot be negotiated: a score of 1 in either, or both scored 2 or lower, forces WALK_AWAY.",
-    "A weighted score below negotiateMinScore forces WALK_AWAY.",
-    "A weighted score of at least goMinScore with every dimension at least goMinDimensionScore yields GO.",
-    "Everything else yields NEGOTIATE.",
-    "Negotiation levers come only from negotiableDimensions scored weakDimensionMaxScore or lower; other weak dimensions are listed as concerns the candidate must resolve themselves."
+    "Any triggered dealbreaker forces STOP.",
+    "Foundational dimensions (icp-pain-proof, positioning-differentiation) cannot be fixed by throwing more budget at channels: a score of 1 in either, or both scored 2 or lower, forces STOP.",
+    "A weighted score below reworkMinScore forces STOP.",
+    "A weighted score of at least shipMinScore with every dimension at least shipMinDimensionScore yields SHIP.",
+    "Everything else yields REWORK.",
+    "Rework levers come only from fixableDimensions scored weakDimensionMaxScore or lower; weak foundational dimensions are listed separately as core strategy gaps that must be proven with buyers first."
   ],
   "dimensions": [
     {
-      "id": "purpose-alignment",
-      "label": "Purpose alignment",
+      "id": "icp-pain-proof",
+      "label": "ICP sharpness and pain proof",
       "weight": 0.25,
-      "questionFocus": "Does the real weekly problem match work you want to build over two or more years?",
+      "questionFocus": "Is the strategy anchored in a narrow, named buyer segment with verified urgency and willingness to pay, or generic firmographics?",
       "anchors": {
-        "1": "Purely chasing a title, logo, or short-term escape with no pull toward the actual problem.",
-        "2": "Surface interest in the sector, but core weekly outcomes feel hollow.",
-        "3": "Reasonable mission overlap, though some priorities feel secondary.",
-        "4": "Clear alignment between the team's problems and your stated career direction.",
-        "5": "Direct match with the exact problems and sector impact you want to own."
+        "1": "Broad 'mid-market B2B' persona with no recent buyer interviews, win/loss proof, or clear trigger event.",
+        "2": "Plausible segment hypothesis, but pain urgency and budget ownership are assumed rather than observed.",
+        "3": "Clear ICP definition backed by some customer evidence, though buying triggers vary widely.",
+        "4": "Narrow ICP with documented trigger events, verified budget holders, and repeated closed-won patterns.",
+        "5": "Sharp, evidence-backed ICP where exact buyer triggers, objections, and willingness to pay are proven across recent deals."
       }
     },
     {
-      "id": "ai-resilience",
-      "label": "AI resilience and skill direction",
+      "id": "positioning-differentiation",
+      "label": "Positioning and why-now differentiation",
       "weight": 0.20,
-      "questionFocus": "Does this role build durable human judgment and system-design skills, or trap you in shrinking manual output?",
+      "questionFocus": "Why will a buyer switch from their current workaround or named incumbent right now, in their own words?",
       "anchors": {
-        "1": "Mostly repetitive production work already being automated with no path to systems ownership.",
-        "2": "Heavy manual execution with vague promises of future tooling autonomy.",
-        "3": "Mixed workflow; some modern tooling paired with legacy reporting busywork.",
-        "4": "Clear scope to redesign workflows, run evals, and raise team capability.",
-        "5": "Core mandate is building AI-assisted systems, taste calibration, and durable team capability."
+        "1": "Feature-soup messaging indistinguishable from competitors; no credible answer to 'why not do nothing?'",
+        "2": "Claims differentiation internally, but proof relies on jargon rather than buyer-verified outcomes.",
+        "3": "Clearer angle against one alternative, though switching urgency remains weak.",
+        "4": "Sharp competitive wedge tied to a concrete cost of inaction and customer-validated proof points.",
+        "5": "Category-clear positioning that buyers repeat back verbatim, with undeniable proof against the status quo."
       }
     },
     {
-      "id": "autonomy-leverage",
-      "label": "Autonomy and decision leverage",
+      "id": "channel-repeatability",
+      "label": "Channel and distribution repeatability",
       "weight": 0.20,
-      "questionFocus": "Do you control priorities, systems, and measurable outcomes, or only execute handed-down tickets?",
+      "questionFocus": "Do you have a specific, testable acquisition motion with real unit-cost math, or a wish list of 'outbound + content + events'?",
       "anchors": {
-        "1": "Order-taking role with multiple approval bottlenecks and no ownership of outcomes.",
-        "2": "Limited influence; strategy is locked above you with little room to reshape process.",
-        "3": "Moderate autonomy inside a narrow lane, dependent on peer buy-in.",
-        "4": "Direct ownership of roadmap, tooling choices, and success metrics.",
-        "5": "High-trust mandate with budget authority and clear executive backing."
+        "1": "Unfocused mix of channels with no baseline CAC, no distribution edge, and no owner per channel.",
+        "2": "One or two channels named, but reliant on founder heroics or unverified reach assumptions.",
+        "3": "Primary channel shows early signal, though repeatability and marginal cost at scale are still unproven.",
+        "4": "Focused channel motion with observed response/acquisition costs and clear capacity limits.",
+        "5": "Proven, repeatable distribution engine with tracked unit economics and a disciplined test cadence for the next channel."
       }
     },
     {
-      "id": "energy-truth",
-      "label": "Energy and Tuesday-afternoon truth",
+      "id": "funnel-conversion-truth",
+      "label": "Funnel and conversion truth",
       "weight": 0.15,
-      "questionFocus": "Strip away the LinkedIn headline and brand name: do you want the unglamorous Tuesday afternoon work?",
+      "questionFocus": "Are pipeline and revenue targets built from observed conversion rates, cycle lengths, and ACV, or reverse-engineered spreadsheet math?",
       "anchors": {
-        "1": "Dread the actual weekly tasks once the novelty of the offer wears off.",
-        "2": "Mostly draining routines tolerated only for external status.",
-        "3": "Balanced mix of energizing work and tolerable administrative drag.",
-        "4": "Genuinely look forward to most weekly sessions and collaborator interactions.",
-        "5": "The messy core craft gives you energy even if nobody outside the company sees the title."
+        "1": "Top-down quota divided by guessed conversion rates with no historical baseline.",
+        "2": "Partial funnel data, but key assumptions (win rate, sales cycle, or ACV) ignore recent drag.",
+        "3": "Reasonable funnel model grounded in some history, with a few optimistic stage-to-stage leaps.",
+        "4": "Bottom-up model built from observed stage conversion rates, cycle times, and realistic ramp periods.",
+        "5": "Tightly instrumented funnel where every stage assumption is audited against recent cohort data and sensitivity-tested."
       }
     },
     {
-      "id": "compensation-tradeoff",
-      "label": "Compensation and life trade-off",
+      "id": "ai-and-ops-leverage",
+      "label": "Workflow and AI execution leverage",
       "weight": 0.10,
-      "questionFocus": "Does total reward fairly cover the hours, commute, travel, and opportunity cost of saying no to other paths?",
+      "questionFocus": "Does your GTM stack, data hygiene, and AI workflow compound research and relevance, or scale noisy spam and manual busywork?",
       "anchors": {
-        "1": "Underpaid relative to market and strains non-negotiable life boundaries.",
-        "2": "Below target pay or heavy schedule drag with weak upside.",
-        "3": "Fair market pay with manageable but noticeable trade-offs.",
-        "4": "Strong reward package that protects focus and personal commitments.",
-        "5": "Compelling total reward and schedule flexibility that frees up deep work."
+        "1": "Dirty CRM data, manual copy-paste reporting, or generic high-volume AI outreach burning the TAM.",
+        "2": "Ad-hoc tools and prompts with no shared QA, attribution hygiene, or repeatable playbooks.",
+        "3": "Working CRM and baseline automation, though handoffs and research quality remain inconsistent.",
+        "4": "Clean data model and purposeful AI workflows that speed up account research, creative testing, and follow-up.",
+        "5": "Compounding GTM system with reliable attribution, human-in-the-loop taste checks, and high signal-to-noise automation."
       }
     },
     {
-      "id": "org-trust",
-      "label": "Leadership clarity and trust",
+      "id": "resourcing-and-measurement",
+      "label": "Resourcing, ownership, and kill criteria",
       "weight": 0.10,
-      "questionFocus": "Are the hiring manager, budget, and 90-day expectations concrete, or do answers stay vague under pressure?",
+      "questionFocus": "Is there a single accountable owner, committed budget, and explicit 90-day leading indicators that trigger a pivot or stop?",
       "anchors": {
-        "1": "Conflicting goals, shifting org chart, or defensive answers during interviews.",
-        "2": "Unproven sponsor with unclear budget and ambiguous success criteria.",
-        "3": "Decent manager intent, though cross-team alignment is still settling.",
-        "4": "Direct manager, written 90-day outcomes, and honest talk about constraints.",
-        "5": "Proven sponsor with committed budget, candor about risks, and fast decision loops."
+        "1": "Shared 'everyone owns it' accountability, unapproved budget, and no defined failure threshold.",
+        "2": "Named owner, but budget is conditional and success metrics are lagging vanity numbers.",
+        "3": "Committed budget and owner, though kill criteria and review cadence are still vague.",
+        "4": "Clear single owner, funded 90-day plan, and leading indicators reviewed weekly.",
+        "5": "Fully funded mandate with a single owner, crisp weekly operating cadence, and pre-agreed kill/scale thresholds."
       }
     }
   ],
   "dealbreakers": [
     {
-      "id": "status-only-motivation",
-      "label": "Status-only motivation",
-      "description": "Candidate admits the primary draw is brand prestige or title while disliking the core weekly work."
+      "id": "unvalidated-icp",
+      "label": "Unvalidated ICP",
+      "description": "Strategy targets a broad persona with zero recent buyer interviews, closed-won evidence, or lost-deal postmortems."
     },
     {
-      "id": "ai-obsolescence-trap",
-      "label": "AI obsolescence trap",
-      "description": "Role centers on high-volume manual output being automated away with no authority to evolve the workflow."
+      "id": "spreadsheet-fantasy",
+      "label": "Spreadsheet fantasy",
+      "description": "Revenue targets require conversion rates, cycle lengths, or CAC assumptions contradicted by historical data or invented from scratch."
     },
     {
-      "id": "misaligned-values",
-      "label": "Misaligned values",
-      "description": "Business model, ethics, or sector conflicts with the candidate's stated non-negotiables."
+      "id": "spray-and-pray-motion",
+      "label": "Spray-and-pray motion",
+      "description": "Acquisition relies on undifferentiated high-volume outbound/AI spam or 'go viral' hopes with no distribution edge."
     },
     {
-      "id": "untenable-life-cost",
-      "label": "Untenable life cost",
-      "description": "Commute, travel, or expected hours breach personal boundaries with no written flexibility."
+      "id": "no-differentiated-wedge",
+      "label": "No differentiated wedge",
+      "description": "Positioning cannot articulate why a buyer switches from their current workaround or a named competitor today."
     },
     {
-      "id": "phantom-mandate",
-      "label": "Phantom mandate",
-      "description": "Role advertises transformation or AI leadership without budget, data access, or executive sponsor."
+      "id": "unfunded-mandate",
+      "label": "Unfunded mandate",
+      "description": "Plan requires headcount, paid media, or tooling budget that is not approved, with no single accountable owner."
     }
   ]
 }

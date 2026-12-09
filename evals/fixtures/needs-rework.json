@@ -1,0 +1,54 @@
+{
+  "strategyName": "Mid-Market RevOps Self-Serve to Sales-Assisted Motion",
+  "company": "Ledgerloom",
+  "evaluatedAt": "2026-12-09",
+  "rubricVersion": "1.0.0",
+  "dimensions": [
+    {
+      "id": "icp-pain-proof",
+      "label": "ICP sharpness and pain proof",
+      "weight": 0.25,
+      "score": 4,
+      "evidence": "9 closed deals with Series A-B SaaS RevOps leads migrating off stitched-together Zapier and HubSpot spreadsheets."
+    },
+    {
+      "id": "positioning-differentiation",
+      "label": "Positioning and why-now differentiation",
+      "weight": 0.2,
+      "score": 4,
+      "evidence": "Clear wedge around audit-ready attribution before board reporting; 3 customers quoted identical pain in onboarding calls."
+    },
+    {
+      "id": "channel-repeatability",
+      "label": "Channel and distribution repeatability",
+      "weight": 0.2,
+      "score": 2,
+      "evidence": "All 9 deals came from founder network referrals; paid search and outbound have not yet been tested at any spend level."
+    },
+    {
+      "id": "funnel-conversion-truth",
+      "label": "Funnel and conversion truth",
+      "weight": 0.15,
+      "score": 4,
+      "evidence": "Observed 28% demo-to-close on warm intros with 35-day cycle; team acknowledges cold traffic will convert lower."
+    },
+    {
+      "id": "ai-and-ops-leverage",
+      "label": "Workflow and AI execution leverage",
+      "weight": 0.1,
+      "score": 3,
+      "evidence": "HubSpot stages are clean, though call notes and competitive objections are still logged manually and inconsistently."
+    },
+    {
+      "id": "resourcing-and-measurement",
+      "label": "Resourcing, ownership, and kill criteria",
+      "weight": 0.1,
+      "score": 3,
+      "evidence": "Head of Growth owns the plan with £15k test budget, but 60-day channel kill thresholds are not yet written down."
+    }
+  ],
+  "dealbreakersTriggered": [],
+  "weightedScore": 68,
+  "verdict": "REWORK",
+  "rationale": "Strong ICP and positioning wedge, but non-referral channel repeatability and written kill criteria must be tested before scaling."
+}

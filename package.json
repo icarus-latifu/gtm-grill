@@ -1,11 +1,11 @@
 {
-  "name": "role-grill",
+  "name": "gtm-grill",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Purpose Grill agent interview skill and deterministic Node role-fit eval suite.",
+  "description": "GTM Grill adversarial go-to-market strategy interview skill and deterministic Node eval suite.",
   "license": "MIT",
-  "repository": "https://github.com/icarus-latifu/role-grill",
+  "repository": "https://github.com/icarus-latifu/gtm-grill",
   "engines": {
     "node": ">=22.0.0"
   },

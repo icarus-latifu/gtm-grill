@@ -1,0 +1,54 @@
+{
+  "strategyName": "UK B2B Events Demand & Outbound Expansion",
+  "company": "Northstar Signal",
+  "evaluatedAt": "2026-12-09",
+  "rubricVersion": "1.0.0",
+  "dimensions": [
+    {
+      "id": "icp-pain-proof",
+      "label": "ICP sharpness and pain proof",
+      "weight": 0.25,
+      "score": 5,
+      "evidence": "14 closed-won deals in the last 2 quarters with UK B2B exhibition directors running 5+ annual shows; clear trigger is exhibitor churn above 18%."
+    },
+    {
+      "id": "positioning-differentiation",
+      "label": "Positioning and why-now differentiation",
+      "weight": 0.2,
+      "score": 4,
+      "evidence": "Buyers consistently cite replacing 3 weeks of manual spreadsheet reconciliation before rebooking season; 4 win/loss interviews validate the wedge."
+    },
+    {
+      "id": "channel-repeatability",
+      "label": "Channel and distribution repeatability",
+      "weight": 0.2,
+      "score": 4,
+      "evidence": "LinkedIn benchmark teardown + targeted partner webinars produced 38 qualified demos at £210 CPL over the past 90 days."
+    },
+    {
+      "id": "funnel-conversion-truth",
+      "label": "Funnel and conversion truth",
+      "weight": 0.15,
+      "score": 4,
+      "evidence": "Bottom-up model uses trailing 6-month 24% SQL-to-win rate, 48-day median cycle, and £18k ACV with 15% downside sensitivity."
+    },
+    {
+      "id": "ai-and-ops-leverage",
+      "label": "Workflow and AI execution leverage",
+      "weight": 0.1,
+      "score": 5,
+      "evidence": "Automated account research briefs pull exhibitor lists and hiring signals into HubSpot with weekly QA review by the GTM lead."
+    },
+    {
+      "id": "resourcing-and-measurement",
+      "label": "Resourcing, ownership, and kill criteria",
+      "weight": 0.1,
+      "score": 5,
+      "evidence": "VP Growth owns the £45k Q1 budget with explicit kill criteria: pause paid social if SQL cost exceeds £650 after 6 weeks."
+    }
+  ],
+  "dealbreakersTriggered": [],
+  "weightedScore": 89,
+  "verdict": "SHIP",
+  "rationale": "Narrow validated ICP, observed channel unit economics, bottom-up funnel math, and clear kill criteria justify scaling Q1 spend."
+}

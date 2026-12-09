@@ -1,0 +1,54 @@
+{
+  "strategyName": "Enterprise AI Transformation Launch",
+  "company": "Veloce Cloud",
+  "evaluatedAt": "2026-12-09",
+  "rubricVersion": "1.0.0",
+  "dimensions": [
+    {
+      "id": "icp-pain-proof",
+      "label": "ICP sharpness and pain proof",
+      "weight": 0.25,
+      "score": 1,
+      "evidence": "Deck targets 'mid-market and enterprise B2B leaders across EMEA' with zero customer interviews and no verified buying trigger."
+    },
+    {
+      "id": "positioning-differentiation",
+      "label": "Positioning and why-now differentiation",
+      "weight": 0.2,
+      "score": 2,
+      "evidence": "Claims '10x AI productivity' without naming the incumbent workaround or explaining why a buyer would switch this quarter."
+    },
+    {
+      "id": "channel-repeatability",
+      "label": "Channel and distribution repeatability",
+      "weight": 0.2,
+      "score": 2,
+      "evidence": "Plans 25,000 automated cold emails per month plus generic LinkedIn posts with zero historical reply or meeting data."
+    },
+    {
+      "id": "funnel-conversion-truth",
+      "label": "Funnel and conversion truth",
+      "weight": 0.15,
+      "score": 2,
+      "evidence": "Assumes 12% cold-to-demo and 35% close rate in 21 days to hit £1.2M ARR despite zero enterprise deals closed to date."
+    },
+    {
+      "id": "ai-and-ops-leverage",
+      "label": "Workflow and AI execution leverage",
+      "weight": 0.1,
+      "score": 4,
+      "evidence": "Engineering built automated enrichment scripts, though outputs feed unreviewed bulk sequences."
+    },
+    {
+      "id": "resourcing-and-measurement",
+      "label": "Resourcing, ownership, and kill criteria",
+      "weight": 0.1,
+      "score": 3,
+      "evidence": "Seed budget covers 6 months of tooling, but marketing and sales share ownership with no agreed kill threshold."
+    }
+  ],
+  "dealbreakersTriggered": ["unvalidated-icp", "spreadsheet-fantasy"],
+  "weightedScore": 41,
+  "verdict": "STOP",
+  "rationale": "Unvalidated broad ICP paired with invented conversion math and spray-and-pray outbound would burn runway and TAM."
+}
